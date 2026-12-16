@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QuantPulse 智策量化 — 股市指标追踪 · 智能分析 · 机器学习预测</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body class="scheme-cn">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">QP</div>
+      <div>
+        <div class="brand-title">QuantPulse <span>智策量化</span></div>
+        <div class="brand-sub">多因子技术追踪 · 机器学习预测 · 策略回测终端</div>
+      </div>
+    </div>
+
+    <div class="search-wrap">
+      <div class="search-box">
+        <input id="symbolInput" type="text" placeholder="输入代码或名称 (如 600519.SS, NVDA, 0700.HK)..." autocomplete="off" />
+        <button id="searchBtn" class="btn btn-primary">分析</button>
+      </div>
+      <div id="searchDropdown" class="search-dropdown hidden"></div>
+    </div>
+
+    <div class="topbar-controls">
+      <select id="dataModeSelect" class="select-ctrl" title="数据源模式">
+        <option value="auto">数据源: 自动 (在线优先)</option>
+        <option value="live">数据源: 强制在线行情</option>
+        <option value="simulated">数据源: 离线仿真引擎</option>
+      </select>
+      <button id="schemeToggleBtn" class="btn btn-ghost" title="切换红涨绿跌/绿涨红跌">红涨绿跌</button>
+      <button id="csvModalBtn" class="btn btn-ghost">导入 CSV</button>
+    </div>
+  </header>
+
+  <div class="quick-bar">
+    <span class="quick-label">热门标的:</span>
+    <div id="presetChips" class="chip-group"></div>
+    <div class="quick-right">
+      <span id="alertBadge" class="alert-pill hidden">0 条预警触发</span>
+    </div>
+  </div>
+
+  <main class="container">
+    <!-- Hero Ticker Summary -->
+    <section class="hero-card">
+      <div class="hero-left">
+        <div class="hero-title-row">
+          <h1 id="heroName">加载中...</h1>
+          <span id="heroSymbol" class="badge badge-code">--</span>
+          <span id="heroSector" class="badge badge-muted">--</span>
+          <span id="heroSource" class="badge badge-source">--</span>
+        </div>
+        <div class="hero-price-row">
+          <span id="heroPrice" class="hero-price">--</span>
+          <span id="heroChange" class="hero-change">--</span>
+          <span id="heroDate" class="hero-date">最新交易日: --</span>
+        </div>
+      </div>
+
+      <div class="hero-metrics-grid">
+        <div class="mini-stat"><span>开盘 / 最高</span><strong id="statOpenHigh">--</strong></div>
+        <div class="mini-stat"><span>最低 / 量比</span><strong id="statLowVol">--</strong></div>
+        <div class="mini-stat"><span>RSI(14) / ADX</span><strong id="statRsiAdx">--</strong></div>
+        <div class="mini-stat"><span>ATR(14) 波动</span><strong id="statAtr">--</strong></div>
+      </div>
+
+      <div class="hero-score-box">
+        <div class="score-ring" id="scoreRing">
+          <span id="heroScoreVal">--</span>
+          <small>量化分</small>
+        </div>
+        <div class="score-meta">
+          <div id="heroRating" class="rating-text">--</div>
+          <button id="watchToggleBtn" class="btn btn-sm btn-outline">+ 加入自选</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Navigation Tabs -->
+    <nav class="tabs-nav">
+      <button class="tab-btn active" data-tab="overview">📊 行情与指标全景</button>
+      <button class="tab-btn" data-tab="prediction">🤖 AI 趋势预测</button>
+      <button class="tab-btn" data-tab="backtest">⚡ 策略回测实验室</button>
+      <button class="tab-btn" data-tab="watchlist">🔔 自选追踪与预警雷达</button>
+    </nav>
+
+    <!-- TAB 1: OVERVIEW -->
+    <section id="tab-overview" class="tab-panel active">
+      <div class="chart-toolbar card">
+        <div class="toolbar-group">
+          <span class="tb-label">主图叠加:</span>
+          <label class="toggle-chip"><input type="checkbox" id="ovMa" checked /> MA(5/20/60)</label>
+          <label class="toggle-chip"><input type="checkbox" id="ovBoll" /> BOLL(20,2)</label>
+          <label class="toggle-chip"><input type="checkbox" id="ovSupertrend" /> SuperTrend</label>
+          <label class="toggle-chip"><input type="checkbox" id="ovVwap" /> VWAP(20)</label>
+          <label class="toggle-chip"><input type="checkbox" id="ovLevels" /> 枢轴/支撑阻力</label>
+          <label class="toggle-chip"><input type="checkbox" id="ovForecast" checked /> 预测延伸线</label>
+        </div>
+        <div class="toolbar-group">
+          <span class="tb-label">副图指标:</span>
+          <div class="seg-group" id="subChartSelector">
+            <button class="seg-btn active" data-sub="MACD">MACD</button>
+            <button class="seg-btn" data-sub="RSI">RSI</button>
+            <button class="seg-btn" data-sub="KDJ">KDJ</button>
+            <button class="seg-btn" data-sub="ATR">ATR</button>
+            <button class="seg-btn" data-sub="ADX">ADX</button>
+            <button class="seg-btn" data-sub="OBV">OBV</button>
+          </div>
+          <button id="resetZoomBtn" class="btn btn-sm btn-ghost">重置缩放</button>
+        </div>
+      </div>
+
+      <div class="overview-grid">
+        <div class="card chart-card">
+          <div id="chartHud" class="chart-hud">移动鼠标查看 K 线与指标详情 · 滚轮缩放 · 拖拽平移</div>
+          <canvas id="mainChartCanvas"></canvas>
+        </div>
+
+        <div class="side-stack">
+          <!-- Quant Multi-Factor Breakdown -->
+          <div class="card">
+            <div class="card-header">
+              <h3>多因子量化评分拆解</h3>
+              <span class="muted-sm">加权总分 0-100</span>
+            </div>
+            <div id="factorBars" class="factor-bars"></div>
+          </div>
+
+          <!-- Detected Signals -->
+          <div class="card">
+            <div class="card-header">
+              <h3>技术形态与异动信号</h3>
+              <span id="signalCount" class="badge badge-muted">0</span>
+            </div>
+            <div id="signalList" class="signal-list"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="bottom-three-grid">
+        <div class="card">
+          <div class="card-header"><h3>AI 技术面综合诊断</h3></div>
+          <ul id="diagSummary" class="diag-list"></ul>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><h3>风险收益与波动特征</h3><span class="muted-sm">近60-120日</span></div>
+          <div id="riskMetricsGrid" class="kv-grid"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><h3>关键点位与ATR风控参考</h3><span class="muted-sm">非投资建议</span></div>
+          <div id="levelsGrid" class="kv-grid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: PREDICTION -->
+    <section id="tab-prediction" class="tab-panel">
+      <div class="card pred-controls-bar">
+        <div class="toolbar-group">
+          <span class="tb-label">预测周期 (交易日):</span>
+          <div class="seg-group" id="horizonSelector">
+            <button class="seg-btn" data-h="5">5 日</button>
+            <button class="seg-btn active" data-h="10">10 日</button>
+            <button class="seg-btn" data-h="20">20 日(月度)</button>
+            <button class="seg-btn" data-h="30">30 日</button>
+            <button class="seg-btn" data-h="45">45 日</button>
+            <button class="seg-btn" data-h="60">60 日(季度)</button>
+          </div>
+        </div>
+        <div id="predModelsBadge" class="muted-sm">自适应OOS加权集成: HGB + ExtraTrees + RandomForest + Ridge</div>
+      </div>
+
+      <div class="pred-kpi-row">
+        <div class="card kpi-card">
+          <span>综合预测倾向</span>
+          <strong id="predOutlook">--</strong>
+          <small id="predHorizonNote">未来 10 个交易日</small>
+        </div>
+        <div class="card kpi-card">
+          <span>次日 / 5日预测与上涨概率</span>
+          <strong id="pred1dVal">--</strong>
+          <small id="pred1dProb">--</small>
+        </div>
+        <div class="card kpi-card">
+          <span>中期 5日 / 20日趋势预期</span>
+          <strong id="pred5dVal">--</strong>
+          <small id="pred5dProb">--</small>
+        </div>
+        <div class="card kpi-card">
+          <span>期末目标价 & 情景区间</span>
+          <strong id="predEndVal">--</strong>
+          <small id="predEndRange">--</small>
+        </div>
+      </div>
+
+      <div class="overview-grid">
+        <div class="card chart-card">
+          <div class="card-header">
+            <h3>机器学习预测扇形图 (80% / 95% 置信带 & 样本外回验拟合)</h3>
+            <span id="predFanLegend" class="muted-sm">蓝线: 实际 | 橙虚线: 近期OOS回验 | 粉线: 未来集成预测</span>
+          </div>
+          <div id="predHud" class="chart-hud">移动鼠标查看未来预测价格区间与近期样本外回验表现</div>
+          <canvas id="predChartCanvas"></canvas>
+        </div>
+
+        <div class="side-stack">
+          <div class="card">
+            <div class="card-header">
+              <h3>Walk-Forward 样本外回验 & 自适应权重</h3>
+              <span class="muted-sm">TimeSeriesSplit</span>
+            </div>
+            <div id="oosMetricsBox" class="kv-grid"></div>
+            <div id="adaptiveWeightsBox" class="weights-row"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>模型核心驱动因子权重</h3>
+              <span class="muted-sm">Top 8 特征贡献度</span>
+            </div>
+            <div id="featureImpList" class="factor-bars"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><h3>逐日预测价格路径与概率区间明细</h3></div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>预测日期</th>
+                <th>步长</th>
+                <th>集成预测价</th>
+                <th>预期涨跌幅</th>
+                <th>80% 置信区间</th>
+                <th>95% 置信区间</th>
+                <th>蒙特卡洛 P10 ~ P90</th>
+              </tr>
+            </thead>
+            <tbody id="forecastTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: BACKTEST -->
+    <section id="tab-backtest" class="tab-panel">
+      <div class="card bt-controls">
+        <div class="bt-field">
+          <label>回测策略 (8大内置策略)</label>
+          <select id="btStrategy" class="select-ctrl">
+            <option value="ma_cross">双均线趋势增强 (MA5/MA20 + ADX)</option>
+            <option value="macd_rsi">MACD + RSI 共振策略</option>
+            <option value="boll_reversion">布林带 + RSI 均值回归</option>
+            <option value="supertrend">SuperTrend 趋势跟踪</option>
+            <option value="dual_momentum">唐奇安动量突破 (20/10 + MA60)</option>
+            <option value="atr_breakout">ATR 波动率通道突破</option>
+            <option value="multi_factor">多因子动态仓位轮动 (0/50/100%)</option>
+            <option value="ml_signal">ML 集成动态仓位策略 (零未来泄露)</option>
+          </select>
+        </div>
+        <div class="bt-field">
+          <label>初始资金</label>
+          <input id="btCapital" type="number" value="100000" min="1000" step="10000" />
+        </div>
+        <div class="bt-field">
+          <label>费率(bps)</label>
+          <input id="btCommission" type="number" value="5" min="0" max="100" step="1" />
+        </div>
+        <div class="bt-field">
+          <label>固定止损(%)</label>
+          <input id="btStopLoss" type="number" value="8" min="0" max="50" step="1" />
+        </div>
+        <div class="bt-field">
+          <label>固定止盈(%)</label>
+          <input id="btTakeProfit" type="number" value="25" min="0" max="200" step="1" />
+        </div>
+        <div class="bt-field">
+          <label>移动止损(%)</label>
+          <input id="btTrailingStop" type="number" value="10" min="0" max="50" step="1" />
+        </div>
+        <div class="bt-field">
+          <label>仓位管理</label>
+          <select id="btPosMode" class="select-ctrl">
+            <option value="signal">标准信号仓位</option>
+            <option value="vol_target">ATR波动率控仓</option>
+          </select>
+        </div>
+        <div class="bt-field bt-action-pair">
+          <button id="runBacktestBtn" class="btn btn-primary">运行回测</button>
+          <button id="compareStrategiesBtn" class="btn btn-outline">全策略对比</button>
+        </div>
+      </div>
+
+      <div id="btStrategyDesc" class="bt-desc-banner">--</div>
+
+      <div id="btKpiRow" class="bt-kpi-grid"></div>
+
+      <div id="btCompareCard" class="card hidden">
+        <div class="card-header">
+          <h3>8 大策略横向对比排行榜 (按夏普比率排序 · 点击行切换详细净值曲线)</h3>
+          <span class="muted-sm">相同资金与风控条件下客观对比</span>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>排名</th>
+                <th>策略名称</th>
+                <th>总收益率</th>
+                <th>超额 Alpha</th>
+                <th>年化收益</th>
+                <th>夏普比率</th>
+                <th>索提诺</th>
+                <th>最大回撤</th>
+                <th>胜率</th>
+                <th>盈亏比</th>
+                <th>交易数</th>
+              </tr>
+            </thead>
+            <tbody id="btCompareBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card chart-card">
+        <div class="card-header">
+          <h3>策略净值曲线 vs 买入持有基准 (含动态回撤)</h3>
+          <span class="muted-sm">严格 T+1 执行 · 含手续费与止盈止损</span>
+        </div>
+        <div id="btHud" class="chart-hud">移动鼠标查看每日净值与回撤</div>
+        <canvas id="btChartCanvas"></canvas>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><h3>最近交易明细 (最多显示30笔)</h3></div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>买入日期</th>
+                <th>卖出日期</th>
+                <th>买入价</th>
+                <th>卖出价</th>
+                <th>单笔净收益</th>
+                <th>平仓原因</th>
+              </tr>
+            </thead>
+            <tbody id="btTradesBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: WATCHLIST & ALERTS -->
+    <section id="tab-watchlist" class="tab-panel">
+      <div class="wl-top-actions">
+        <div class="card wl-add-card">
+          <h3>添加自定义预警规则</h3>
+          <div class="wl-form">
+            <input id="alertSymbol" type="text" placeholder="标的代码 (如 600519.SS)" />
+            <select id="alertRule" class="select-ctrl">
+              <option value="score_above">量化总分 ≥</option>
+              <option value="rsi_below">RSI(14) 超卖 ≤</option>
+              <option value="rsi_above">RSI(14) 超买 ≥</option>
+              <option value="price_above">价格突破 ≥</option>
+              <option value="price_below">价格跌破 ≤</option>
+              <option value="golden_cross">金叉/翻多信号触发</option>
+            </select>
+            <input id="alertThreshold" type="number" value="65" step="0.5" placeholder="阈值" />
+            <input id="alertNote" type="text" placeholder="备注说明 (可选)" />
+            <button id="addAlertBtn" class="btn btn-primary">创建预警</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3>自选池实时多因子扫描雷达</h3>
+          <button id="rescanBtn" class="btn btn-sm btn-outline">立即全池扫描</button>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>代码</th>
+                <th>名称</th>
+                <th>数据源</th>
+                <th>最新价</th>
+                <th>日涨跌</th>
+                <th>RSI(14)</th>
+                <th>量比</th>
+                <th>量化评分</th>
+                <th>评级</th>
+                <th>最新异动信号</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="watchlistTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><h3>预警规则监控台</h3></div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>状态</th>
+                <th>标的</th>
+                <th>规则</th>
+                <th>当前实测值</th>
+                <th>备注</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="alertsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- CSV Upload Modal -->
+  <div id="csvModal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-dialog card">
+      <div class="card-header">
+        <h3>导入自定义历史行情 CSV</h3>
+        <button id="closeCsvModal" class="btn btn-sm btn-ghost">✕</button>
+      </div>
+      <p class="muted-sm">CSV 需包含列: <code>date, open, high, low, close</code> (可选 <code>volume</code>)，至少 40 行数据。</p>
+      <div class="csv-form">
+        <input id="csvSymbol" type="text" placeholder="自定义代码 (如 MYSTOCK)" value="CUSTOM01" />
+        <input id="csvName" type="text" placeholder="股票名称 (如 我的策略测试股)" value="自定义标的" />
+        <input id="csvFileInput" type="file" accept=".csv,.txt" />
+        <textarea id="csvTextarea" rows="7" placeholder="或直接粘贴 CSV 内容..."></textarea>
+        <div class="modal-actions">
+          <button id="uploadCsvSubmit" class="btn btn-primary">解析并分析</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="/js/charts.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>

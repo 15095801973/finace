@@ -1,0 +1,31 @@
+{
+  "symbols": [
+    "600519.SS",
+    "300750.SZ",
+    "NVDA",
+    "AAPL",
+    "0700.HK",
+    "000300.SS",
+    "603179.SS",
+    "000688.SS",
+    "000001.SS"
+  ],
+  "alerts": [
+    {
+      "id": "alert-default-1",
+      "symbol": "600519.SS",
+      "rule": "score_above",
+      "threshold": 65.0,
+      "enabled": true,
+      "note": "茅台量化评分转强关注"
+    },
+    {
+      "id": "alert-default-2",
+      "symbol": "NVDA",
+      "rule": "rsi_below",
+      "threshold": 35.0,
+      "enabled": true,
+      "note": "NVDA 短线超卖低吸提醒"
+    }
+  ]
+}
